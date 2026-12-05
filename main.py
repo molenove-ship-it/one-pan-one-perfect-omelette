@@ -28,13 +28,23 @@ def main() -> None:
     text = ENTRY + "\n"
     print(text, end="")
     here = Path(__file__).resolve().parent
-    (here / "entry.txt").write_text(text, encoding="utf-8")
+    # /output FIRST: the gate reads /output/entry.txt. In the grader /bot
+    # is read-only, so the local copy is best effort only — it must never
+    # be able to fail the run.
     output_dir = Path("/output")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "entry.txt").write_text(text, encoding="utf-8")
+    written = []
     try:
-        output_dir.mkdir(parents=True, exist_ok=True)
-        (output_dir / "entry.txt").write_text(text, encoding="utf-8")
+        (here / "entry.txt").write_text(text, encoding="utf-8")
+        written.append(here / "entry.txt")
     except OSError:
         pass
+    # Read back every copy we wrote and fail loudly if one differs: a
+    # silent partial write would hand the gate a different recipe.
+    for path in [output_dir / "entry.txt"] + written:
+        if path.read_text(encoding="utf-8") != text:
+            raise ValueError(f"read-back mismatch in {path}")
 
 if __name__ == "__main__":
     main()
